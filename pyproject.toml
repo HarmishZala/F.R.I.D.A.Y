@@ -1,0 +1,23 @@
+[project]
+name = "friday"
+version = "0.1.0"
+description = "FRIDAY — Personal AI Assistant"
+requires-python = ">=3.11"
+dependencies = [
+    "faster-whisper>=1.0.0",
+    "openwakeword>=0.6.0",
+    "kokoro>=0.9.0",
+    "ollama>=0.4.0",
+    "openai>=1.0.0",
+    "sounddevice>=0.5.0",
+    "numpy>=1.26.0",
+    "python-dotenv>=1.0.0",
+    "webrtcvad>=2.0.10",
+]
+
+[project.scripts]
+friday = "friday.main:main"
+
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
