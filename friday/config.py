@@ -38,11 +38,8 @@ class Config:
     whisper_device: str = field(default_factory=lambda: _env("WHISPER_DEVICE", "cpu"))
     whisper_compute_type: str = field(default_factory=lambda: _env("WHISPER_COMPUTE_TYPE", "int8"))
 
-    # TTS (Higgs Audio v2)
-    higgs_audio_path: str = field(default_factory=lambda: _env("HIGGS_AUDIO_PATH", os.path.join(os.path.dirname(os.path.dirname(__file__)), "higgs-audio")))
-    higgs_generation_model: str = field(default_factory=lambda: _env("HIGGS_GENERATION_MODEL", "bosonai/higgs-audio-v2-generation-3B-base"))
-    higgs_tokenizer_model: str = field(default_factory=lambda: _env("HIGGS_TOKENIZER_MODEL", "bosonai/higgs-audio-v2-tokenizer"))
-    higgs_device: str = field(default_factory=lambda: _env("HIGGS_DEVICE", "mps"))
+    # TTS (Remote Higgs Audio v2 server)
+    tts_server_url: str = field(default_factory=lambda: _env("TTS_SERVER_URL", "http://localhost:8100"))
 
     # Wake Word
     wake_word_threshold: float = field(default_factory=lambda: _env_float("WAKE_WORD_THRESHOLD", 0.5))

@@ -1,85 +1,68 @@
-import sys
+import io
 import numpy as np
 import sounddevice as sd
+import requests
+import soundfile as sf
 from friday.config import config
-
-# Add higgs-audio to path
-sys.path.insert(0, str(config.higgs_audio_path))
-
-HIGGS_SAMPLE_RATE = 24000
 
 
 class TextToSpeech:
-    """Converts text to speech using Higgs Audio v2."""
+    """TTS client that calls the remote Higgs Audio v2 server."""
 
     def __init__(self):
-        self._engine = None
+        self._server_url = None
 
     def load(self):
-        """Load the Higgs Audio TTS engine. Call once at startup."""
-        from boson_multimodal.serve.serve_engine import HiggsAudioServeEngine
-
-        self._engine = HiggsAudioServeEngine(
-            config.higgs_generation_model,
-            config.higgs_tokenizer_model,
-            device=config.higgs_device,
-        )
+        """Verify the TTS server is reachable."""
+        self._server_url = config.tts_server_url.rstrip("/")
+        try:
+            r = requests.get(f"{self._server_url}/health", timeout=5)
+            r.raise_for_status()
+            health = r.json()
+            if health.get("model_loaded"):
+                print(f"[TTS] Connected to Higgs Audio server at {self._server_url}")
+            else:
+                print(f"[TTS] Server reachable but model still loading...")
+        except Exception as e:
+            print(f"[TTS] WARNING: Cannot reach TTS server at {self._server_url}: {e}")
+            print(f"[TTS] Speech output will fail until server is available.")
 
     def speak(self, text: str):
-        """Convert text to audio and play it through speakers."""
-        if self._engine is None:
-            raise RuntimeError("TTS engine not loaded. Call load() first.")
-
+        """Send text to TTS server and play the returned audio."""
         if not text.strip():
             return
 
-        from boson_multimodal.data_types import ChatMLSample, Message
+        try:
+            r = requests.post(
+                f"{self._server_url}/tts",
+                json={"text": text},
+                timeout=30,
+            )
+            r.raise_for_status()
 
-        messages = [
-            Message(role="system", content="Generate audio following instruction."),
-            Message(role="user", content=text),
-        ]
-
-        output = self._engine.generate(
-            chat_ml_sample=ChatMLSample(messages=messages),
-            max_new_tokens=2048,
-            temperature=0.3,
-            top_p=0.95,
-            top_k=50,
-        )
-
-        if output.audio is not None and len(output.audio) > 0:
-            audio_np = np.array(output.audio, dtype="float32")
-            sd.play(audio_np, samplerate=output.sampling_rate or HIGGS_SAMPLE_RATE)
+            audio_data, sr = sf.read(io.BytesIO(r.content))
+            audio_np = audio_data.astype(np.float32)
+            sd.play(audio_np, samplerate=sr)
             sd.wait()
 
+        except Exception as e:
+            print(f"[TTS] Error: {e}")
+
     def synthesize(self, text: str) -> tuple[np.ndarray, int]:
-        """Convert text to audio array without playing.
-
-        Returns:
-            Tuple of (float32 numpy array, sample_rate).
-        """
-        if self._engine is None:
-            raise RuntimeError("TTS engine not loaded. Call load() first.")
-
+        """Convert text to audio array without playing."""
         if not text.strip():
-            return np.array([], dtype="float32"), HIGGS_SAMPLE_RATE
+            return np.array([], dtype="float32"), 24000
 
-        from boson_multimodal.data_types import ChatMLSample, Message
+        try:
+            r = requests.post(
+                f"{self._server_url}/tts",
+                json={"text": text},
+                timeout=30,
+            )
+            r.raise_for_status()
 
-        messages = [
-            Message(role="system", content="Generate audio following instruction."),
-            Message(role="user", content=text),
-        ]
-
-        output = self._engine.generate(
-            chat_ml_sample=ChatMLSample(messages=messages),
-            max_new_tokens=2048,
-            temperature=0.3,
-            top_p=0.95,
-            top_k=50,
-        )
-
-        audio_np = np.array(output.audio, dtype="float32") if output.audio is not None else np.array([], dtype="float32")
-        sr = output.sampling_rate or HIGGS_SAMPLE_RATE
-        return audio_np, sr
+            audio_data, sr = sf.read(io.BytesIO(r.content))
+            return audio_data.astype(np.float32), sr
+        except Exception as e:
+            print(f"[TTS] Error: {e}")
+            return np.array([], dtype="float32"), 24000
